@@ -1,0 +1,80 @@
+{
+  "name": "taranga",
+  "version": "0.1.0",
+  "private": true,
+  "main": "electron/main.js",
+  "description": "Taranga Cafe POS — Billing & Operations Management",
+  "author": "Taranga Cafe",
+  "scripts": {
+    "dev": "next dev",
+    "build": "prisma generate && next build",
+    "start": "next start",
+    "lint": "eslint",
+    "db:seed": "tsx prisma/seed.ts",
+    "electron:prepare": "powershell -ExecutionPolicy Bypass -File scripts/prepare-electron.ps1",
+    "electron:build": "npm run electron:prepare && electron-builder --win"
+  },
+  "build": {
+    "appId": "com.tarangacafe.pos",
+    "productName": "Taranga Cafe POS",
+    "compression": "normal",
+    "afterPack": "scripts/after-pack.js",
+    "directories": {
+      "output": "dist-exe"
+    },
+    "files": [
+      "electron/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": ".next/standalone",
+        "to": "standalone",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "prisma/dev.db",
+        "to": "seed.db"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "portable": {
+      "artifactName": "Taranga-Cafe-POS-Portable.exe"
+    },
+    "nsis": {
+      "artifactName": "Taranga-Cafe-POS-Setup.exe"
+    }
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.19.3",
+    "lucide-react": "^1.91.0",
+    "next": "16.5.1",
+    "qrcode.react": "^4.2.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "recharts": "^3.11.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.1",
+    "prisma": "^6.19.3",
+    "tailwindcss": "4.3.3",
+    "tsx": "^4.23.16",
+    "typescript": "^5"
+  }
+}

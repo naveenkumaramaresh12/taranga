@@ -1,0 +1,198 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model CafeSettings {
+  id                Int      @id @default(1)
+  cafeName          String   @default("Taranga Cafe")
+  tagline           String   @default("Kaapi | Haadu | Harate")
+  address           String   @default("12th Main, Indiranagar, Bengaluru - 560038")
+  phone             String   @default("+91 98765 43210")
+  gstin             String   @default("29AABCT1234F1Z5")
+  fssai             String   @default("11223344556677")
+  upiId             String   @default("tarangacafe@okaxis")
+  receiptFooter     String   @default("Thank you for visiting Taranga Cafe!")
+  defaultTaxPercent Float    @default(5.0)
+  gstMode           String   @default("EXCLUSIVE") // EXCLUSIVE | INCLUSIVE
+  tableCount        Int      @default(12)
+  receiptWidth      String   @default("80mm")
+  openingCash       Float    @default(2000.0)
+  autoBackupEnabled Boolean  @default(true)
+  backupTime        String   @default("22:30")
+  backupFolderPath  String   @default("")
+  driveWebhookUrl   String   @default("")
+  backupRetentionDays Int    @default(30)
+  lastBackupAt      DateTime?
+  lastBackupStatus  String?
+  updatedAt         DateTime @updatedAt
+}
+
+model BackupLog {
+  id        Int      @id @default(autoincrement())
+  target    String   // LOCAL_FOLDER | GOOGLE_DRIVE | DOWNLOAD
+  fileName  String
+  sizeBytes Int      @default(0)
+  status    String   // SUCCESS | FAILED
+  message   String?
+  createdAt DateTime @default(now())
+}
+
+model Coupon {
+  id             Int      @id @default(autoincrement())
+  code           String   @unique
+  discountType   String   @default("PERCENT") // PERCENT | FLAT
+  discountValue  Float
+  minOrderAmount Float    @default(0)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+}
+
+model Customer {
+  id          Int      @id @default(autoincrement())
+  name        String
+  phone       String   @unique
+  visitCount  Int      @default(1)
+  totalSpent  Float    @default(0)
+  lastVisitAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+}
+
+model KotPrintJob {
+  id          Int      @id @default(autoincrement())
+  orderId     Int
+  orderNumber String
+  tableNumber Int?
+  orderType   String   @default("DINE_IN")
+  kotNumber   Int      @default(1)
+  itemsJson   String   // JSON array of { itemName, shortCode, quantity, notes, kotStation }
+  orderNotes  String?
+  printed     Boolean  @default(false)
+  createdAt   DateTime @default(now())
+}
+
+model Category {
+  id         Int        @id @default(autoincrement())
+  name       String     @unique
+  kotStation String     @default("KITCHEN") // KITCHEN | BEVERAGE
+  sortOrder  Int        @default(0)
+  isActive   Boolean    @default(true)
+  createdAt  DateTime   @default(now())
+  items      MenuItem[]
+}
+
+model MenuItem {
+  id          Int                @id @default(autoincrement())
+  name        String
+  shortCode   String             @unique
+  categoryId  Int
+  category    Category           @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  price       Float
+  taxPercent  Float              @default(5.0)
+  foodType    String             @default("VEG") // VEG | NON_VEG
+  imageUrl    String?
+  isAvailable Boolean            @default(true)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  recipes     RecipeIngredient[]
+  orderItems  OrderItem[]
+}
+
+model InventoryItem {
+  id                Int                @id @default(autoincrement())
+  name              String             @unique
+  unit              String             // kg, g, L, ml, pcs
+  currentStock      Float              @default(0)
+  lowStockThreshold Float              @default(10)
+  costPerUnit       Float              @default(0)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  recipes           RecipeIngredient[]
+  movements         StockMovement[]
+}
+
+model RecipeIngredient {
+  id               Int           @id @default(autoincrement())
+  menuItemId       Int
+  menuItem         MenuItem      @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  inventoryItemId  Int
+  inventoryItem    InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+  quantityRequired Float
+
+  @@unique([menuItemId, inventoryItemId])
+}
+
+model StockMovement {
+  id              Int           @id @default(autoincrement())
+  inventoryItemId Int
+  inventoryItem   InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+  type            String        // STOCK_IN | WASTAGE | ADJUSTMENT | ORDER_DEDUCTION
+  quantity        Float
+  supplierName    String?
+  invoiceRef      String?
+  totalCost       Float?
+  notes           String?
+  createdAt       DateTime      @default(now())
+}
+
+model Order {
+  id             Int         @id @default(autoincrement())
+  orderNumber    String      @unique
+  orderType      String      // DINE_IN | TAKEAWAY | DELIVERY
+  tableNumber    Int?
+  customerName   String?
+  customerPhone  String?
+  status         String      @default("COMPLETED") // PARKED | COMPLETED | CANCELLED
+  kotCount       Int         @default(0)
+  subtotal       Float
+  discountType   String      @default("NONE") // NONE | PERCENT | FLAT
+  discountValue  Float       @default(0)
+  discountAmount Float       @default(0)
+  cgstAmount     Float       @default(0)
+  sgstAmount     Float       @default(0)
+  roundOff       Float       @default(0)
+  grandTotal     Float
+  paymentMode    String?     // CASH | UPI | CARD | SPLIT
+  cashAmount     Float       @default(0)
+  upiAmount      Float       @default(0)
+  cardAmount     Float       @default(0)
+  cashTendered   Float       @default(0)
+  changeReturned Float       @default(0)
+  notes          String?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  items          OrderItem[]
+}
+
+model OrderItem {
+  id             Int       @id @default(autoincrement())
+  orderId        Int
+  order          Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItemId     Int?
+  menuItem       MenuItem? @relation(fields: [menuItemId], references: [id], onDelete: SetNull)
+  itemName       String
+  shortCode      String
+  foodType       String    @default("VEG")
+  quantity       Int
+  unitPrice      Float
+  taxPercent     Float
+  discountAmount Float     @default(0)
+  lineTotal      Float
+  notes          String?
+}
+
+model Expense {
+  id          Int      @id @default(autoincrement())
+  date        DateTime @default(now())
+  category    String
+  description String
+  amount      Float
+  paymentMode String   // CASH | UPI | BANK
+  paidTo      String
+  createdAt   DateTime @default(now())
+}
