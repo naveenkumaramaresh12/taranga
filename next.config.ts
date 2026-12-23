@@ -10,6 +10,7 @@ const nextConfig: NextConfig = {
     if (!process.env.VERCEL) return [];
     return [
       { source: "/", destination: "/order", permanent: false },
+      { source: "/order/order", destination: "/order", permanent: false },
       { source: "/menu", destination: "/order", permanent: false },
       { source: "/inventory", destination: "/order", permanent: false },
       { source: "/expenses", destination: "/order", permanent: false },

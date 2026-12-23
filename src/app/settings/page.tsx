@@ -18,6 +18,13 @@ import {
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { downloadTableQRsA6Pdf } from "@/lib/qr-pdf";
+import {
+  getSavedPrinterName,
+  isSilentPrintEnabled,
+  PrinterInfo,
+  setSavedPrinterName,
+  setSilentPrintEnabled,
+} from "@/lib/print-receipt";
 import { formatDateTimeIN } from "@/lib/format";
 
 interface Coupon {
@@ -76,6 +83,9 @@ export default function SettingsPage() {
   const [qrBaseUrl, setQrBaseUrl] = useState("");
   const [showQrModal, setShowQrModal] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
+  const [printers, setPrinters] = useState<PrinterInfo[]>([]);
+  const [selectedPrinter, setSelectedPrinter] = useState("");
+  const [silentPrint, setSilentPrint] = useState(true);
 
   const [backup, setBackup] = useState({
     autoBackupEnabled: true,
@@ -127,6 +137,26 @@ export default function SettingsPage() {
 
   useEffect(() => {
     setQrBaseUrl(window.location.origin);
+    setSelectedPrinter(getSavedPrinterName());
+    setSilentPrint(isSilentPrintEnabled());
+    if (window.tarangaElectron?.getPrinters) {
+      window.tarangaElectron
+        .getPrinters()
+        .then((list) => {
+          if (Array.isArray(list)) {
+            setPrinters(list);
+            if (!getSavedPrinterName()) {
+              const tvse = list.find((p) => p.name.toLowerCase().includes("tvse") || p.name.toLowerCase().includes("rp3200"));
+              const def = tvse || list.find((p) => p.isDefault);
+              if (def) {
+                setSelectedPrinter(def.name);
+                setSavedPrinterName(def.name);
+              }
+            }
+          }
+        })
+        .catch(() => {});
+    }
     fetch("/api/settings", { cache: "no-store" })
       .then((r) => r.json())
       .then((data) => {
@@ -450,6 +480,55 @@ export default function SettingsPage() {
               onChange={(e) => setForm({ ...form, receiptFooter: e.target.value })}
               className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm"
             />
+          </div>
+
+          {/* Direct Silent Thermal Printer (Electron .exe) */}
+          <div className="rounded-xl border border-stone-200 bg-stone-50 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-bold text-stone-800">
+                  Direct Thermal Printer (Skip Windows Print Dialog)
+                </p>
+                <p className="text-[11px] text-stone-500">
+                  Prints KOTs & Bills straight to your thermal printer with zero popups
+                </p>
+              </div>
+              <label className="flex items-center gap-2 text-xs font-semibold text-stone-800 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={silentPrint}
+                  onChange={(e) => {
+                    setSilentPrint(e.target.checked);
+                    setSilentPrintEnabled(e.target.checked);
+                  }}
+                  className="h-4 w-4 accent-[#4A1811]"
+                />
+                Enable Silent Direct Print
+              </label>
+            </div>
+            {printers.length > 0 && (
+              <div>
+                <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+                  Select Windows Printer
+                </label>
+                <select
+                  value={selectedPrinter}
+                  onChange={(e) => {
+                    setSelectedPrinter(e.target.value);
+                    setSavedPrinterName(e.target.value);
+                    showToast(`Default printer set to ${e.target.value || "System Default"}`);
+                  }}
+                  className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm"
+                >
+                  <option value="">Windows Default Printer</option>
+                  {printers.map((p) => (
+                    <option key={p.name} value={p.name}>
+                      {p.displayName || p.name} {p.isDefault ? "(Default)" : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
           <div className="flex justify-end pt-2">
@@ -936,7 +1015,8 @@ export default function SettingsPage() {
 
             <div className="flex-1 overflow-y-auto p-6 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
               {Array.from({ length: form.tableCount }, (_, i) => i + 1).map((t) => {
-                const url = `${qrBaseUrl.replace(/\/$/, "")}/order?table=${t}`;
+                const cleanBase = qrBaseUrl.trim().replace(/\/order.*$/i, "").replace(/\/+$/, "");
+                const url = `${cleanBase}/order?table=${t}`;
                 return (
                   <div
                     key={t}

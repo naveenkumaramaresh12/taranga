@@ -73,7 +73,7 @@ export async function downloadTableQRsA6Pdf(
   fileName = "Taranga-Table-QRs-A6.pdf"
 ) {
   const templateImg = await loadImage("/taranga-standee-bg.jpg");
-  const cleanBase = baseUrl.replace(/\/$/, "");
+  const cleanBase = baseUrl.trim().replace(/\/order.*$/i, "").replace(/\/+$/, "");
 
   // A6 portrait: 105mm x 148mm, 1 QR standee per page
   const pdf = new jsPDF({
