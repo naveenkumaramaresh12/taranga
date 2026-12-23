@@ -72,7 +72,9 @@ export async function POST(request: Request) {
             where: { name: c.name },
             update: {
               sortOrder: Number(c.sortOrder ?? 0),
-              kotStation: c.kotStation === "BEVERAGE" ? "BEVERAGE" : "KITCHEN",
+              ...(c.kotStation !== undefined
+                ? { kotStation: c.kotStation === "BEVERAGE" ? "BEVERAGE" : "KITCHEN" }
+                : {}),
               isActive: c.isActive !== undefined ? Boolean(c.isActive) : true,
             },
             create: {
@@ -127,7 +129,7 @@ export async function POST(request: Request) {
               price: Number(m.price),
               taxPercent: Number(m.taxPercent ?? 5),
               foodType: m.foodType === "NON_VEG" ? "NON_VEG" : "VEG",
-              imageUrl: m.imageUrl ?? null,
+              ...(m.imageUrl !== undefined ? { imageUrl: m.imageUrl } : {}),
               isAvailable: m.isAvailable !== undefined ? Boolean(m.isAvailable) : true,
             },
             create: {
@@ -148,11 +150,12 @@ export async function POST(request: Request) {
 
       // 5. Orders (skip duplicates by orderNumber)
       if (Array.isArray(snap.orders)) {
+        const existingOrders = await tx.order.findMany({
+          select: { orderNumber: true },
+        });
+        const existingOrderNumbers = new Set(existingOrders.map((o) => o.orderNumber));
         for (const o of snap.orders) {
-          const existing = await tx.order.findUnique({
-            where: { orderNumber: o.orderNumber },
-          });
-          if (existing) continue;
+          if (existingOrderNumbers.has(o.orderNumber)) continue;
 
           await tx.order.create({
             data: {
@@ -254,7 +257,7 @@ export async function POST(request: Request) {
           }
         }
       }
-    });
+    }, { maxWait: 10000, timeout: 120000 });
 
     return NextResponse.json({ success: true, stats });
   } catch (error) {
