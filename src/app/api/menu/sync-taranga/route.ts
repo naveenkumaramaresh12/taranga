@@ -33,6 +33,7 @@ export async function POST() {
             price: item.price,
             taxPercent: 5,
             foodType: item.foodType,
+            imageUrl: item.imageUrl,
             isAvailable: true,
           },
         });
