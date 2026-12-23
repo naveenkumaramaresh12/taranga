@@ -67,7 +67,8 @@ const MENU_SECTIONS = [
 
 function QrOrderContent() {
   const searchParams = useSearchParams();
-  const initialTable = Number(searchParams.get("table")) || 1;
+  const parsedTable = Number(searchParams.get("table"));
+  const initialTable = parsedTable > 0 ? parsedTable : null;
 
   const [cafeName, setCafeName] = useState("TARANGA");
   const [tagline, setTagline] = useState("Global flavours | Local stories");
@@ -80,7 +81,7 @@ function QrOrderContent() {
   const [searchQuery, setSearchQuery] = useState("");
   const [cart, setCart] = useState<QrCartItem[]>([]);
 
-  const [tableNumber, setTableNumber] = useState<number>(initialTable);
+  const [tableNumber, setTableNumber] = useState<number | null>(initialTable);
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [orderNotes, setOrderNotes] = useState("");
@@ -179,6 +180,10 @@ function QrOrderContent() {
   const placeOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    if (!tableNumber || tableNumber < 1) {
+      setErrorMsg("Please select your Table Number before placing the order.");
+      return;
+    }
     setSubmitting(true);
     try {
       const res = await fetch("/api/qr-order", {
@@ -308,7 +313,7 @@ function QrOrderContent() {
 
           <div className="flex items-center gap-1.5 rounded-full border border-[#D4C3A3] bg-white px-3 py-1 text-xs font-bold text-[#3A1F14]">
             <Utensils className="h-3.5 w-3.5" />
-            <span>Table {tableNumber}</span>
+            <span>{tableNumber ? `Table ${tableNumber}` : "Select Table"}</span>
           </div>
         </div>
       </header>
@@ -461,7 +466,9 @@ function QrOrderContent() {
         <div className="fixed bottom-0 left-0 right-0 z-30 border-t border-[#D4C3A3] bg-[#2B1B12] p-3 text-[#FDF8E7] shadow-2xl">
           <div className="mx-auto flex max-w-xl items-center justify-between gap-3">
             <div>
-              <p className="text-xs text-[#D4C3A3]">{totalItems} item(s) · Table {tableNumber}</p>
+              <p className="text-xs text-[#D4C3A3]">
+                {totalItems} item(s) · {tableNumber ? `Table ${tableNumber}` : "Table not selected"}
+              </p>
               <p className="text-base font-bold">{formatINR(subtotal)}</p>
             </div>
             <button
@@ -519,10 +526,12 @@ function QrOrderContent() {
                   Table Number *
                 </label>
                 <select
-                  value={tableNumber}
-                  onChange={(e) => setTableNumber(Number(e.target.value))}
+                  required
+                  value={tableNumber ?? ""}
+                  onChange={(e) => setTableNumber(e.target.value ? Number(e.target.value) : null)}
                   className="w-full rounded-xl border border-[#D4C3A3] bg-white px-3 py-2 text-sm font-bold"
                 >
+                  <option value="">-- Select Table Number --</option>
                   {Array.from({ length: tableCount }, (_, i) => i + 1).map((t) => (
                     <option key={t} value={t}>
                       Table {t}

@@ -157,7 +157,7 @@ export default function PosBillingPage() {
   const [activeOrderNumber, setActiveOrderNumber] = useState<string | null>(null);
   const [activeKotCount, setActiveKotCount] = useState<number>(0);
   const [orderType, setOrderType] = useState<"DINE_IN" | "TAKEAWAY" | "DELIVERY">("DINE_IN");
-  const [tableNumber, setTableNumber] = useState<number>(1);
+  const [tableNumber, setTableNumber] = useState<number | null>(null);
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -383,6 +383,7 @@ export default function PosBillingPage() {
     setDiscountValue(0);
     setAppliedCoupon(null);
     setCouponInput("");
+    setTableNumber(null);
     setCustomerName("");
     setCustomerPhone("");
     setOrderNotes("");
@@ -391,6 +392,10 @@ export default function PosBillingPage() {
 
   const handleParkBill = async (silent = false) => {
     if (cart.length === 0) return null;
+    if (orderType === "DINE_IN" && !tableNumber) {
+      showToast("Please select a Table Number first!");
+      return null;
+    }
     setIsSubmitting(true);
     try {
       const payload = {
@@ -435,6 +440,10 @@ export default function PosBillingPage() {
 
   const handlePrintKot = async () => {
     if (cart.length === 0) return;
+    if (orderType === "DINE_IN" && !tableNumber) {
+      showToast("Please select a Table Number first!");
+      return;
+    }
     const nextKot = activeKotCount + 1;
     setActiveKotCount(nextKot);
 
@@ -501,6 +510,10 @@ export default function PosBillingPage() {
 
   const openCheckout = () => {
     if (cart.length === 0) return;
+    if (orderType === "DINE_IN" && !tableNumber) {
+      showToast("Please select a Table Number first!");
+      return;
+    }
     setCashTendered(String(billCalc.grandTotal));
     setSplitCash(String(billCalc.grandTotal));
     setSplitUpi("0");

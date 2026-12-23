@@ -17,6 +17,7 @@ import {
   Printer,
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
+import { downloadTableQRsA6Pdf } from "@/lib/qr-pdf";
 import { formatDateTimeIN } from "@/lib/format";
 
 interface Coupon {
@@ -74,6 +75,7 @@ export default function SettingsPage() {
   const [showBulkCoupons, setShowBulkCoupons] = useState(false);
   const [qrBaseUrl, setQrBaseUrl] = useState("");
   const [showQrModal, setShowQrModal] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
 
   const [backup, setBackup] = useState({
     autoBackupEnabled: true,
@@ -907,6 +909,24 @@ export default function SettingsPage() {
               />
               <button
                 type="button"
+                disabled={exportingPdf}
+                onClick={async () => {
+                  setExportingPdf(true);
+                  try {
+                    const allTables = Array.from({ length: form.tableCount }, (_, i) => i + 1);
+                    await downloadTableQRsA6Pdf(qrBaseUrl, allTables, "Taranga-All-Tables-A6.pdf");
+                    showToast("Downloaded A6 PDF (1 QR per page)");
+                  } finally {
+                    setExportingPdf(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+              >
+                <Download className="h-3.5 w-3.5" />
+                {exportingPdf ? "Generating PDF..." : "Download All A6 PDF"}
+              </button>
+              <button
+                type="button"
                 onClick={() => window.print()}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#4A1811] px-4 py-2 text-xs font-semibold text-white"
               >
@@ -920,16 +940,29 @@ export default function SettingsPage() {
                 return (
                   <div
                     key={t}
-                    className="flex flex-col items-center rounded-2xl border border-stone-200 bg-white p-4 text-center shadow-sm"
+                    className="flex flex-col items-center rounded-2xl border border-[#D4C3A3] bg-[#FAF3E3] p-4 text-center shadow-sm"
                   >
-                    <span className="text-xs font-bold uppercase tracking-wider text-stone-500">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#6B4E3D]">
                       {form.cafeName}
                     </span>
-                    <span className="text-lg font-black text-[#4A1811] mb-2">TABLE {t}</span>
-                    <QRCodeSVG value={url} size={120} />
-                    <span className="mt-2 text-[10px] font-semibold text-stone-600">
-                      Scan to Order
+                    <span className="text-base font-black text-[#3E140E] mb-2">
+                      SCAN FOR MENU
                     </span>
+                    <div className="rounded-xl border-2 border-[#3E140E] bg-white p-2">
+                      <QRCodeSVG value={url} size={115} />
+                    </div>
+                    <span className="mt-2 text-sm font-black text-[#3E140E]">
+                      TABLE {t}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        downloadTableQRsA6Pdf(qrBaseUrl, [t], `Taranga-Table-${t}-A6.pdf`)
+                      }
+                      className="no-print mt-2 inline-flex items-center gap-1 rounded-lg border border-[#3E140E]/40 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#3E140E] hover:bg-amber-50"
+                    >
+                      <Download className="h-3 w-3" /> A6 PDF
+                    </button>
                   </div>
                 );
               })}
