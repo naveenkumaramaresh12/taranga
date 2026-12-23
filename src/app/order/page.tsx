@@ -550,7 +550,7 @@ function QrOrderContent() {
                     required
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
-                    placeholder="e.g., Naveen"
+                    placeholder="Your name"
                     className="w-full rounded-xl border border-[#D4C3A3] bg-white px-3 py-2 text-sm"
                   />
                 </div>
