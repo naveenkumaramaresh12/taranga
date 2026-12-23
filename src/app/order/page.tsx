@@ -10,9 +10,6 @@ import {
   CheckCircle2,
   X,
   Utensils,
-  ChevronRight,
-  ChevronLeft,
-  Sparkles,
 } from "lucide-react";
 import { formatINR } from "@/lib/format";
 
@@ -51,20 +48,6 @@ const MUST_TRY_CODES = new Set([
 
 const CHEF_SPECIAL_CODES = new Set(["MCS", "SCB", "TMN", "ICP", "CCF"]);
 
-// Group categories into the exact 10 sections from the Taranga Mysuru PDF
-const MENU_SECTIONS = [
-  { num: "01", title: "Soups & Salads", cats: ["Soups", "Salads"] },
-  { num: "02", title: "Starters & Appetizers", cats: ["Starters & Appetizers"] },
-  { num: "04", title: "Wraps & Momos", cats: ["Wraps", "Momos"] },
-  { num: "05", title: "Pastas", cats: ["Pastas"] },
-  { num: "06", title: "Toasts", cats: ["Toasts"] },
-  { num: "07", title: "Smoothies & Smoothie Bowls", cats: ["Smoothies", "Smoothie Bowls"] },
-  { num: "08", title: "Desserts", cats: ["Desserts"] },
-  { num: "09", title: "Hot Beverages", cats: ["Hot Beverages"] },
-  { num: "10", title: "Cold Beverages", cats: ["Cold Beverages"] },
-  { num: "11", title: "Ice Creams", cats: ["Ice Creams"] },
-];
-
 function QrOrderContent() {
   const searchParams = useSearchParams();
   const parsedTable = Number(searchParams.get("table"));
@@ -76,8 +59,6 @@ function QrOrderContent() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
 
-  // null = "The Menu" index view (Page 1 of PDF)
-  const [activeSectionNum, setActiveSectionNum] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [cart, setCart] = useState<QrCartItem[]>([]);
 
@@ -122,16 +103,10 @@ function QrOrderContent() {
     };
   }, []);
 
-  const activeSection = useMemo(
-    () => MENU_SECTIONS.find((s) => s.num === activeSectionNum) || null,
-    [activeSectionNum]
-  );
-
-  // Any extra categories added later by the user that aren't in MENU_SECTIONS
-  const extraCategories = useMemo(() => {
-    const known = new Set(MENU_SECTIONS.flatMap((s) => s.cats));
-    return categories.filter((c) => !known.has(c.name));
-  }, [categories]);
+  const visibleCategories = useMemo(() => {
+    const sorted = [...categories].sort((a, b) => a.sortOrder - b.sortOrder);
+    return sorted.filter((cat) => menuItems.some((i) => i.categoryId === cat.id));
+  }, [categories, menuItems]);
 
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -300,8 +275,8 @@ function QrOrderContent() {
           <button
             type="button"
             onClick={() => {
-              setActiveSectionNum(null);
               setSearchQuery("");
+              window.scrollTo({ top: 0, behavior: "smooth" });
             }}
             className="text-left"
           >
@@ -366,95 +341,50 @@ function QrOrderContent() {
               searchResults.map(renderItemCard)
             )}
           </div>
-        ) : activeSection ? (
-          /* SECTION DETAIL VIEW */
-          <div className="space-y-6">
-            <div className="flex items-center justify-between text-xs font-semibold text-[#6B4E3D]">
-              <button
-                type="button"
-                onClick={() => setActiveSectionNum(null)}
-                className="inline-flex items-center gap-1 hover:text-[#2B1B12]"
-              >
-                <ChevronLeft className="h-4 w-4" /> Back to menu
-              </button>
-              <span className="tracking-widest">MENU / {activeSection.num}</span>
-            </div>
-
-            {activeSection.cats.map((catName) => {
-              const items = menuItems.filter((i) => i.category.name === catName);
-              if (items.length === 0) return null;
-              return (
-                <div key={catName} className="space-y-2">
-                  <h2 className="font-serif text-2xl font-bold text-center text-[#2B1B12] py-1">
-                    {catName}
-                  </h2>
-                  <div className="rounded-2xl border border-[#E5D7BC] bg-white/90 px-4 py-1 shadow-xs">
-                    {items.map(renderItemCard)}
-                  </div>
-                </div>
-              );
-            })}
-
-            <div className="flex items-center justify-between border-t border-[#D4C3A3] pt-3 text-xs text-[#6B4E3D]">
-              <span className="inline-flex items-center gap-1 font-semibold">
-                <Sparkles className="h-3.5 w-3.5 text-[#8B4513]" /> ✦ MUST TRY
-              </span>
-              <button
-                type="button"
-                onClick={() => setActiveSectionNum(null)}
-                className="font-semibold hover:text-[#2B1B12]"
-              >
-                Back to menu
-              </button>
-            </div>
-          </div>
         ) : (
-          /* "THE MENU" INDEX VIEW (Exact PDF Page 1 Layout) */
-          <div className="space-y-4">
-            <div className="text-center py-2">
+          /* FULL-FLOW MENU (All active categories one by one) */
+          <div className="space-y-6">
+            <div className="text-center pt-1">
               <h2 className="font-serif text-3xl font-extrabold text-[#2B1B12]">The Menu</h2>
             </div>
 
-            <div className="divide-y divide-[#D4C3A3] border-y border-[#D4C3A3]">
-              {MENU_SECTIONS.map((sec) => {
-                const count = menuItems.filter((i) => sec.cats.includes(i.category.name)).length;
-                if (count === 0) return null;
-                return (
+            {visibleCategories.length > 0 && (
+              <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar">
+                {visibleCategories.map((cat) => (
                   <button
-                    key={sec.num}
+                    key={cat.id}
                     type="button"
-                    onClick={() => setActiveSectionNum(sec.num)}
-                    className="flex w-full items-center justify-between py-3.5 px-1 text-left hover:bg-[#F5ECD4] transition-colors"
+                    onClick={() => {
+                      document
+                        .getElementById(`cat-${cat.id}`)
+                        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }}
+                    className="shrink-0 rounded-full border border-[#D4C3A3] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#2B1B12] hover:bg-[#2B1B12] hover:text-[#FDF8E7] transition-colors"
                   >
-                    <span className="text-base font-semibold text-[#2B1B12]">{sec.title}</span>
-                    <span className="inline-flex items-center gap-2 text-xs font-mono text-[#6B4E3D]">
-                      <span>{sec.num}</span>
-                      <ChevronRight className="h-4 w-4" />
-                    </span>
+                    {cat.name}
                   </button>
-                );
-              })}
+                ))}
+              </div>
+            )}
 
-              {extraCategories.map((cat, idx) => {
-                const count = menuItems.filter((i) => i.categoryId === cat.id).length;
-                if (count === 0) return null;
+            <div className="space-y-6">
+              {visibleCategories.map((cat) => {
+                const items = menuItems.filter((i) => i.categoryId === cat.id);
+                if (items.length === 0) return null;
                 return (
-                  <div key={cat.id} className="py-3">
-                    <div className="flex items-center justify-between mb-1 px-1">
-                      <span className="text-base font-semibold text-[#2B1B12]">{cat.name}</span>
-                      <span className="text-xs font-mono text-[#6B4E3D]">{12 + idx}</span>
+                  <section key={cat.id} id={`cat-${cat.id}`} className="scroll-mt-24 space-y-2">
+                    <h3 className="font-serif text-2xl font-bold text-center text-[#2B1B12] py-1">
+                      {cat.name}
+                    </h3>
+                    <div className="rounded-2xl border border-[#E5D7BC] bg-white/90 px-4 py-1 shadow-xs">
+                      {items.map(renderItemCard)}
                     </div>
-                    <div className="rounded-2xl border border-[#E5D7BC] bg-white/90 px-4 py-1">
-                      {menuItems
-                        .filter((i) => i.categoryId === cat.id)
-                        .map(renderItemCard)}
-                    </div>
-                  </div>
+                  </section>
                 );
               })}
             </div>
 
-            <p className="pt-4 text-center text-xs font-semibold tracking-[0.35em] text-[#6B4E3D]">
+            <p className="pt-2 text-center text-xs font-semibold tracking-[0.35em] text-[#6B4E3D]">
               MYSURU
             </p>
           </div>
