@@ -255,7 +255,7 @@ export async function POST(request: Request) {
       });
 
       return { order: savedOrder, appended, kotNumber: nextKotNum };
-    });
+    }, { maxWait: 10000, timeout: 30000 });
 
     return NextResponse.json(result, { status: 201 });
   } catch (error) {

@@ -283,7 +283,7 @@ export async function POST(request: Request) {
       );
 
       return order;
-    });
+    }, { maxWait: 10000, timeout: 30000 });
 
     return NextResponse.json(created, { status: 201 });
   } catch (error) {
