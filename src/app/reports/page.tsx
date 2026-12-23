@@ -16,6 +16,7 @@ import {
 import { Download, Printer, X, FileText, TrendingUp } from "lucide-react";
 import { formatDateIN, formatDateTimeIN, formatINR, formatINRStrict } from "@/lib/format";
 import { BillPrintModal, CafeProfile, ReceiptOrderData } from "@/components/ThermalModals";
+import { triggerThermalPrint } from "@/lib/print-receipt";
 
 interface ReportResponse {
   range: { start: string; end: string; type: string };
@@ -566,7 +567,7 @@ export default function ReportsPage() {
               </button>
               <button
                 type="button"
-                onClick={() => window.print()}
+                onClick={() => triggerThermalPrint()}
                 className="inline-flex items-center gap-2 rounded-xl bg-[#4A1811] px-4 py-2 text-sm font-semibold text-white"
               >
                 <Printer className="h-4 w-4" />

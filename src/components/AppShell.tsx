@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { formatDateTimeIN } from "@/lib/format";
 import { KotPrintModal, ReceiptOrderData } from "@/components/ThermalModals";
+import { getSavedPrinterName, setSavedPrinterName, triggerThermalPrint } from "@/lib/print-receipt";
 
 const NAV_ITEMS = [
   { href: "/", label: "POS Billing", icon: ShoppingBag },
@@ -42,6 +43,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setClock(formatDateTimeIN(new Date()));
     const timer = setInterval(() => setClock(formatDateTimeIN(new Date())), 30000);
+
+    // Auto-select TVS / thermal printer on first launch inside Electron
+    if (
+      typeof window !== "undefined" &&
+      window.tarangaElectron?.getPrinters &&
+      !getSavedPrinterName()
+    ) {
+      window.tarangaElectron
+        .getPrinters()
+        .then((list) => {
+          if (!Array.isArray(list)) return;
+          const thermal = list.find(
+            (p) =>
+              p.name.toLowerCase().includes("tvse") ||
+              p.name.toLowerCase().includes("rp3200") ||
+              p.name.toLowerCase().includes("pos") ||
+              p.name.toLowerCase().includes("thermal")
+          );
+          if (thermal) setSavedPrinterName(thermal.name);
+        })
+        .catch(() => {});
+    }
+
     return () => clearInterval(timer);
   }, []);
 
@@ -120,9 +144,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               })
             ),
           });
-          setTimeout(() => {
-            window.print();
-          }, 350);
+          // KotPrintModal will auto-trigger silent print in Electron; fallback to window.print() in browser
+          if (!window.tarangaElectron?.isElectron) {
+            setTimeout(() => {
+              triggerThermalPrint();
+            }, 350);
+          }
         }
       } catch {
         // ignore polling errors

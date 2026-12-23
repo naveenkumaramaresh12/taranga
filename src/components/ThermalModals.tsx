@@ -1,8 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { Printer, X } from "lucide-react";
 import { formatDateTimeIN, formatINRStrict } from "@/lib/format";
+import { isSilentPrintEnabled, triggerThermalPrint } from "@/lib/print-receipt";
 
 export interface ReceiptItem {
   itemName: string;
@@ -63,6 +64,28 @@ export function KotPrintModal({
   order: ReceiptOrderData | null;
   receiptWidth?: string;
 }) {
+  const printedOrderRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!open || !order) {
+      printedOrderRef.current = null;
+      return;
+    }
+    const key = `${order.orderNumber}-${order.kotCount || 1}`;
+    if (
+      printedOrderRef.current !== key &&
+      typeof window !== "undefined" &&
+      window.tarangaElectron?.isElectron &&
+      isSilentPrintEnabled()
+    ) {
+      printedOrderRef.current = key;
+      const t = setTimeout(() => {
+        triggerThermalPrint();
+      }, 250);
+      return () => clearTimeout(t);
+    }
+  }, [open, order]);
+
   if (!open || !order) return null;
 
   // Group items by KOT station (BEVERAGE vs KITCHEN)
@@ -176,7 +199,7 @@ export function KotPrintModal({
           </button>
           <button
             type="button"
-            onClick={() => window.print()}
+            onClick={() => triggerThermalPrint()}
             className="inline-flex items-center gap-2 rounded-xl bg-[#4A1811] px-4 py-2 text-sm font-semibold text-white hover:bg-[#3a120d]"
           >
             <Printer className="h-4 w-4" />
@@ -199,6 +222,27 @@ export function BillPrintModal({
   order: ReceiptOrderData | null;
   profile: CafeProfile;
 }) {
+  const printedBillRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!open || !order) {
+      printedBillRef.current = null;
+      return;
+    }
+    if (
+      printedBillRef.current !== order.orderNumber &&
+      typeof window !== "undefined" &&
+      window.tarangaElectron?.isElectron &&
+      isSilentPrintEnabled()
+    ) {
+      printedBillRef.current = order.orderNumber;
+      const t = setTimeout(() => {
+        triggerThermalPrint();
+      }, 250);
+      return () => clearTimeout(t);
+    }
+  }, [open, order]);
+
   if (!open || !order) return null;
 
   return (
@@ -354,7 +398,7 @@ export function BillPrintModal({
           </button>
           <button
             type="button"
-            onClick={() => window.print()}
+            onClick={() => triggerThermalPrint()}
             className="inline-flex items-center gap-2 rounded-xl bg-[#4A1811] px-4 py-2 text-sm font-semibold text-white hover:bg-[#3a120d]"
           >
             <Printer className="h-4 w-4" />

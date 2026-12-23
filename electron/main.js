@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const net = require("net");
@@ -129,6 +129,7 @@ async function startApp() {
       title: "Taranga Cafe POS",
       autoHideMenuBar: true,
       webPreferences: {
+        preload: path.join(__dirname, "preload.js"),
         nodeIntegration: false,
         contextIsolation: true,
       },
@@ -189,7 +190,33 @@ async function startApp() {
   }
 }
 
-app.whenReady().then(startApp);
+app.whenReady().then(() => {
+  ipcMain.handle("get-printers", async () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return [];
+    return mainWindow.webContents.getPrintersAsync();
+  });
+
+  ipcMain.handle("print-silent", async (_event, deviceName) => {
+    if (!mainWindow || mainWindow.isDestroyed()) {
+      return { success: false, error: "Window unavailable" };
+    }
+    return new Promise((resolve) => {
+      mainWindow.webContents.print(
+        {
+          silent: true,
+          printBackground: true,
+          deviceName: deviceName || "",
+          margins: { marginType: "none" },
+        },
+        (success, failureReason) => {
+          resolve({ success, error: failureReason });
+        }
+      );
+    });
+  });
+
+  startApp();
+});
 
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") {
