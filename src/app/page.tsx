@@ -187,48 +187,51 @@ export default function PosBillingPage() {
     setTimeout(() => setToast(null), 3000);
   };
 
+  const lastSyncRef = useRef<number>(0);
+
   const loadPosData = async () => {
     try {
-      const [catRes, menuRes, parkedRes, setRes, coupRes, histRes, custRes] = await Promise.all([
-        fetch("/api/categories", { cache: "no-store" }),
-        fetch("/api/menu", { cache: "no-store" }),
-        fetch("/api/orders?status=PARKED", { cache: "no-store" }),
-        fetch("/api/settings", { cache: "no-store" }),
-        fetch("/api/coupons", { cache: "no-store" }),
-        fetch("/api/orders?status=COMPLETED&limit=60", { cache: "no-store" }),
-        fetch("/api/customers", { cache: "no-store" }),
-      ]);
-      const [cats, items, parked, settings, coups, hist, custs] = await Promise.all([
-        catRes.json(),
-        menuRes.json(),
-        parkedRes.json(),
-        setRes.json(),
-        coupRes.json(),
-        histRes.json(),
-        custRes.json(),
-      ]);
-      if (Array.isArray(cats)) setCategories(cats.filter((c: Category) => c.isActive));
-      if (Array.isArray(items)) setMenuItems(items);
-      if (Array.isArray(parked)) setParkedOrders(parked);
-      if (Array.isArray(coups)) setCoupons(coups.filter((c: Coupon) => c.isActive));
-      if (Array.isArray(hist)) setRecentOrders(hist);
-      if (Array.isArray(custs)) setCustomers(custs);
-      if (settings && settings.cafeName) {
-        setProfile(settings);
-        setTableCount(settings.tableCount || 12);
+      const res = await fetch("/api/pos-init", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (Array.isArray(data.categories)) setCategories(data.categories);
+      if (Array.isArray(data.menuItems)) setMenuItems(data.menuItems);
+      if (Array.isArray(data.parkedOrders)) setParkedOrders(data.parkedOrders);
+      if (Array.isArray(data.coupons)) setCoupons(data.coupons);
+      if (Array.isArray(data.customers)) setCustomers(data.customers);
+      if (data.settings && data.settings.cafeName) {
+        setProfile(data.settings);
+        setTableCount(data.settings.tableCount || 12);
       }
+      lastSyncRef.current = Date.now();
     } catch (e) {
       console.error("Failed to load POS data", e);
     }
   };
 
+  const loadRecentOrders = async () => {
+    try {
+      const res = await fetch("/api/orders?status=COMPLETED&limit=60", { cache: "no-store" });
+      if (!res.ok) return;
+      const hist = await res.json();
+      if (Array.isArray(hist)) setRecentOrders(hist);
+    } catch (e) {
+      console.error("Failed to load recent orders", e);
+    }
+  };
+
   useEffect(() => {
     loadPosData();
-    const onFocus = () => loadPosData();
+    const onFocus = () => {
+      if (Date.now() - lastSyncRef.current > 15000) {
+        loadPosData();
+      }
+    };
     window.addEventListener("focus", onFocus);
 
-    // Live-sync parked QR table orders every 4 seconds
+    // Live-sync parked QR table orders every 6 seconds
     const parkedTimer = setInterval(async () => {
+      if (typeof document !== "undefined" && document.hidden) return;
       try {
         const res = await fetch("/api/orders?status=PARKED", { cache: "no-store" });
         if (!res.ok) return;
@@ -237,7 +240,7 @@ export default function PosBillingPage() {
       } catch {
         // ignore polling error
       }
-    }, 4000);
+    }, 6000);
 
     return () => {
       window.removeEventListener("focus", onFocus);
@@ -652,7 +655,7 @@ export default function PosBillingPage() {
           <button
             type="button"
             onClick={() => {
-              loadPosData();
+              loadRecentOrders();
               setShowHistoryModal(true);
             }}
             className="inline-flex items-center gap-2 rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-stone-800 hover:bg-stone-100 transition-colors"

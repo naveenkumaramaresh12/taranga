@@ -11,17 +11,15 @@ async function generateOrderNumber() {
   const d = String(now.getDate()).padStart(2, "0");
   const prefix = `TC-${y}${m}${d}`;
 
-  const countToday = await prisma.order.count({
-    where: { orderNumber: { startsWith: prefix } },
+  const latest = await prisma.order.findFirst({
+    where: { orderNumber: { startsWith: `${prefix}-` } },
+    orderBy: { orderNumber: "desc" },
+    select: { orderNumber: true },
   });
 
-  let seq = countToday + 1;
-  let candidate = `${prefix}-${String(seq).padStart(3, "0")}`;
-  while (await prisma.order.findUnique({ where: { orderNumber: candidate } })) {
-    seq += 1;
-    candidate = `${prefix}-${String(seq).padStart(3, "0")}`;
-  }
-  return candidate;
+  const lastSeq = latest ? Number(latest.orderNumber.split("-").pop() || 0) : 0;
+  const nextSeq = Number.isFinite(lastSeq) ? lastSeq + 1 : 1;
+  return `${prefix}-${String(nextSeq).padStart(3, "0")}`;
 }
 
 export async function POST(request: Request) {

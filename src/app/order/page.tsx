@@ -58,6 +58,7 @@ function QrOrderContent() {
   const [tableCount, setTableCount] = useState(12);
   const [categories, setCategories] = useState<Category[]>([]);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
+  const [loadingMenu, setLoadingMenu] = useState(true);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [cart, setCart] = useState<QrCartItem[]>([]);
@@ -79,27 +80,23 @@ function QrOrderContent() {
 
   useEffect(() => {
     const syncMenu = () => {
-      Promise.all([
-        fetch("/api/settings", { cache: "no-store" }).then((r) => r.json()),
-        fetch("/api/categories", { cache: "no-store" }).then((r) => r.json()),
-        fetch("/api/menu", { cache: "no-store" }).then((r) => r.json()),
-      ])
-        .then(([settings, cats, items]) => {
-          if (settings?.cafeName) setCafeName(settings.cafeName);
-          if (settings?.tagline) setTagline(settings.tagline);
-          if (settings?.tableCount) setTableCount(settings.tableCount);
-          if (Array.isArray(cats)) setCategories(cats.filter((c: Category) => c.isActive));
-          if (Array.isArray(items)) setMenuItems(items.filter((i: MenuItem) => i.isAvailable));
+      fetch("/api/public-menu")
+        .then((r) => r.json())
+        .then((data) => {
+          if (data?.settings?.cafeName) setCafeName(data.settings.cafeName);
+          if (data?.settings?.tagline) setTagline(data.settings.tagline);
+          if (data?.settings?.tableCount) setTableCount(data.settings.tableCount);
+          if (Array.isArray(data?.categories)) setCategories(data.categories);
+          if (Array.isArray(data?.menuItems)) setMenuItems(data.menuItems);
         })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => setLoadingMenu(false));
     };
 
     syncMenu();
-    const timer = setInterval(syncMenu, 10000);
-    window.addEventListener("focus", syncMenu);
+    const timer = setInterval(syncMenu, 30000);
     return () => {
       clearInterval(timer);
-      window.removeEventListener("focus", syncMenu);
     };
   }, []);
 
@@ -368,20 +365,31 @@ function QrOrderContent() {
             )}
 
             <div className="space-y-6">
-              {visibleCategories.map((cat) => {
-                const items = menuItems.filter((i) => i.categoryId === cat.id);
-                if (items.length === 0) return null;
-                return (
-                  <section key={cat.id} id={`cat-${cat.id}`} className="scroll-mt-24 space-y-2">
-                    <h3 className="font-serif text-2xl font-bold text-center text-[#2B1B12] py-1">
-                      {cat.name}
-                    </h3>
-                    <div className="rounded-2xl border border-[#E5D7BC] bg-white/90 px-4 py-1 shadow-xs">
-                      {items.map(renderItemCard)}
-                    </div>
-                  </section>
-                );
-              })}
+              {loadingMenu && visibleCategories.length === 0 ? (
+                <div className="space-y-3 py-4">
+                  {[1, 2, 3, 4].map((n) => (
+                    <div
+                      key={n}
+                      className="h-20 animate-pulse rounded-2xl border border-[#E5D7BC] bg-white/70"
+                    />
+                  ))}
+                </div>
+              ) : (
+                visibleCategories.map((cat) => {
+                  const items = menuItems.filter((i) => i.categoryId === cat.id);
+                  if (items.length === 0) return null;
+                  return (
+                    <section key={cat.id} id={`cat-${cat.id}`} className="scroll-mt-24 space-y-2">
+                      <h3 className="font-serif text-2xl font-bold text-center text-[#2B1B12] py-1">
+                        {cat.name}
+                      </h3>
+                      <div className="rounded-2xl border border-[#E5D7BC] bg-white/90 px-4 py-1 shadow-xs">
+                        {items.map(renderItemCard)}
+                      </div>
+                    </section>
+                  );
+                })
+              )}
             </div>
 
             <p className="pt-2 text-center text-xs font-semibold tracking-[0.35em] text-[#6B4E3D]">
